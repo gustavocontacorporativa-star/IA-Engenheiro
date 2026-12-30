@@ -13,7 +13,7 @@
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
     "test:unit": "vitest run test/route-task.test.ts test/server-config.test.ts",
-    "test:contract": "vitest run test/mcp.contract.test.ts",
+    "test:contract": "vitest run test/mcp.integration.test.ts -t 'discovers exactly five MCP tools'",
     "test:integration": "vitest run test/mcp.integration.test.ts",
     "test": "npm run test:unit && npm run test:contract && npm run test:integration",
     "test:watch": "vitest",
