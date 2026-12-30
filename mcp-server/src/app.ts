@@ -28,7 +28,9 @@ export function createHttpApp(config: Pick<ServerConfig, 'host' | 'allowedHosts'
 
   app.setErrorHandler((error, request, reply) => {
     request.log.error({ err: error }, 'HTTP request failed');
-    const candidateStatus = error.statusCode;
+    const candidateStatus = typeof error === 'object' && error !== null && 'statusCode' in error
+      ? (error as { statusCode?: unknown }).statusCode
+      : undefined;
     const statusCode = typeof candidateStatus === 'number' &&
       candidateStatus >= 400 &&
       candidateStatus < 500
