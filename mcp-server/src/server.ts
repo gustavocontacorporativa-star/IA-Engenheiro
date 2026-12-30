@@ -24,11 +24,17 @@ app.all('/mcp', (request, reply) => mcpHandler(
 ));
 app.setErrorHandler((error, request, reply) => {
   request.log.error({ err:error }, 'HTTP request failed');
-  const statusCode = error.statusCode && error.statusCode >= 400 && error.statusCode < 500 ? error.statusCode : 500;
+  const candidateStatus = typeof error === 'object' && error !== null && 'statusCode' in error
+    ? (error as { statusCode?: unknown }).statusCode
+    : undefined;
+  const statusCode = typeof candidateStatus === 'number' && candidateStatus >= 400 && candidateStatus < 500
+    ? candidateStatus
+    : 500;
+  const safeMessage = error instanceof Error ? error.message : 'Erro desconhecido.';
   return reply.code(statusCode).send({
     statusCode,
     error: statusCode >= 500 ? 'Internal Server Error' : 'Bad Request',
-    message: statusCode >= 500 ? 'A solicitação não pôde ser processada.' : error.message
+    message: statusCode >= 500 ? 'A solicitação não pôde ser processada.' : safeMessage
   });
 });
 await app.listen({ host, port });
