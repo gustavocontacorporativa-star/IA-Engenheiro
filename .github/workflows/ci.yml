@@ -1,30 +1,48 @@
 name: IA Engenheiro CI
+
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: ia-engenheiro-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  lockfile:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+  verify:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     defaults:
       run:
         working-directory: mcp-server
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - name: Checkout repository (SHA-256 compatible)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 26
-      - name: Generate dependency lockfile
-        run: npm install --package-lock-only --ignore-scripts
-      - name: Commit lockfile when changed
+          cache: npm
+          cache-dependency-path: mcp-server/package-lock.json
+      - name: Generate lockfile if missing
+        run: npm install --package-lock-only --ignore-scripts --no-audit
+      - name: Install exact locked dependencies
+        run: npm ci
+      - name: Typecheck application and tests
+        run: npm run typecheck
+      - name: Unit, contract and real HTTP integration tests
+        run: npm test
+      - name: Build production bundle
+        run: npm run build
+      - name: Dependency security audit
+        run: npm audit --audit-level=high
+      - name: Commit generated lockfile after successful verification
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         working-directory: .
         run: |
           if ! git diff --quiet -- mcp-server/package-lock.json; then
@@ -34,31 +52,10 @@ jobs:
             git commit -m "build: add reproducible npm lockfile"
             git push
           fi
-
-  verify:
-    if: always()
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: mcp-server
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - name: Upload lockfile as verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
-          ref: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'main' || github.event.pull_request.head.ref || github.ref }}
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 26
-      - name: Generate lockfile for pull requests or first run
-        run: npm install --package-lock-only --ignore-scripts
-      - name: Install locked dependencies
-        run: npm ci
-      - name: Typecheck
-        run: npm run typecheck
-      - name: Unit and integration tests
-        run: npm test
-      - name: Build
-        run: npm run build
-      - name: Dependency security audit
-        run: npm audit --audit-level=high
+          name: ia-engenheiro-package-lock
+          path: mcp-server/package-lock.json
+          if-no-files-found: warn
