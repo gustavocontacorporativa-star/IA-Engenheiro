@@ -22,19 +22,30 @@ function normalize(value: string): string {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
 }
 
-function matchesSignal(source: string, signal: string): boolean {
-  const normalized = normalize(signal);
-  if (normalized.length <= 3) {
-    const escaped = normalized.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    return new RegExp(`(^|[^a-z0-9])${escaped}($|[^a-z0-9])`).test(source);
+function canonicalizeToken(token: string): string {
+  if (token.length > 4 && token.endsWith('oes')) return `${token.slice(0, -3)}ao`;
+  if (token.length > 4 && token.endsWith('aes')) return `${token.slice(0, -3)}ao`;
+  if (token.length > 3 && token.endsWith('s')) return token.slice(0, -1);
+  return token;
+}
+
+function tokenize(value: string): string[] {
+  return (normalize(value).match(/[a-z0-9]+/g) ?? []).map(canonicalizeToken);
+}
+
+function matchesSignal(sourceTokens: string[], signal: string): boolean {
+  const expected = tokenize(signal);
+  if (expected.length === 0 || expected.length > sourceTokens.length) return false;
+  for (let start = 0; start <= sourceTokens.length - expected.length; start += 1) {
+    if (expected.every((token, offset) => sourceTokens[start + offset] === token)) return true;
   }
-  return source.includes(normalized);
+  return false;
 }
 
 export function routeEngineeringTask(input: RouteTaskInput): RouteTaskResult {
-  const source = normalize(`${input.objective} ${input.context ?? ''}`);
+  const sourceTokens = tokenize(`${input.objective} ${input.context ?? ''}`);
   const scored = SPECIALISTS.map((specialist) => {
-    const matched = specialist.activationSignals.filter((signal) => matchesSignal(source, signal));
+    const matched = specialist.activationSignals.filter((signal) => matchesSignal(sourceTokens, signal));
     return { id: specialist.id, name: specialist.name, score: matched.length, matched };
   });
   const defaults = MODE_DEFAULTS[input.mode];
@@ -54,7 +65,7 @@ export function routeEngineeringTask(input: RouteTaskInput): RouteTaskResult {
     supporting: selected.slice(1).map(({ id, name, score }) => ({ id, name, score })),
     matchedSignals: selected.flatMap((item) => item.matched),
     routingNote: hasSignal
-      ? 'Roteamento heurístico por palavras-chave; o coordenador deve validar o encaminhamento pelo contexto.'
+      ? 'Roteamento heurístico por tokens normalizados e variações morfológicas simples; o coordenador deve validar o encaminhamento pelo contexto.'
       : 'Nenhum sinal específico foi identificado; foram usados especialistas padrão para o modo solicitado.'
   };
 }
