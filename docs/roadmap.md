@@ -4,13 +4,13 @@
 - [x] Identidade, missão e governança
 - [x] Contratos iniciais de especialistas
 - [x] Stack inicial e arquitetura
-- [ ] CI validada no GitHub
+- [ ] CI validada no GitHub (execuções #40 e #41 falharam; #42 em andamento)
 
 ## Fase 1 — Núcleo MCP
 - [x] Contrato Streamable HTTP em /mcp
 - [x] Catálogo, perfis, roteamento, workflows e currículos como ferramentas
-- [ ] Validar build/testes e MCP Inspector
-- [ ] Publicar endpoint HTTPS
+- [ ] Validar build/testes, segurança Origin e MCP Inspector
+- [ ] Publicar endpoint HTTPS após CI aprovada
 - [ ] Conectar ao ChatGPT e verificar ferramentas
 
 ## Fase 2 — Análise de sistemas
