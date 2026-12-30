@@ -5,10 +5,13 @@ on:
   pull_request:
     branches: [main]
 permissions:
-  contents: write
+  contents: read
 jobs:
-  verify:
+  lockfile:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     defaults:
       run:
         working-directory: mcp-server
@@ -21,8 +24,7 @@ jobs:
           node-version: 26
       - name: Generate dependency lockfile
         run: npm install --package-lock-only --ignore-scripts
-      - name: Commit lockfile on main
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      - name: Commit lockfile when changed
         working-directory: .
         run: |
           if ! git diff --quiet -- mcp-server/package-lock.json; then
@@ -32,6 +34,24 @@ jobs:
             git commit -m "build: add reproducible npm lockfile"
             git push
           fi
+
+  verify:
+    if: always()
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mcp-server
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'main' || github.event.pull_request.head.ref || github.ref }}
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Generate lockfile for pull requests or first run
+        run: npm install --package-lock-only --ignore-scripts
       - name: Install locked dependencies
         run: npm ci
       - name: Typecheck
