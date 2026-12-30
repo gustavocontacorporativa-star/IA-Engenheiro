@@ -2,80 +2,83 @@
 
 Data: 2026-12-30  
 Branch: `main`  
-Último commit consultado: `6e9a71065ae0de0c761731fb4f59a59a91a43005ec15b7f2d35e01c5045b1e38`
+HEAD após lockfile: `eaee9123dec98a00bbfa1ed3da63d0922f416697a779157fdeeeafbc4ac06b19`  
+Revisão de código testada: `0bc641c27a418c90ba3b0d41750a42e8396d3073044badfa4b9df1718729087f`
 
 ## Escopo
 
-Auditoria da fundação MCP, configuração de rede, ciclo de vida HTTP, contratos de ferramentas, testes, CI e implantação. Esta auditoria não declara inexistência de erros futuros nem aprovação de produção sem evidência executada.
+Auditoria da fundação MCP, configuração de rede, ciclo de vida HTTP, contratos de ferramentas, testes, CI, lockfile e implantação. A aprovação é limitada às evidências listadas; não representa garantia de ausência de erros futuros.
 
 ## Evidências verificadas
 
 - Repositório usa formato de objetos Git SHA-256.
-- Execução #40: checkout SHA-256 passou; Node.js 26.15.0 passou; geração do lockfile no workspace passou; `npm ci` passou e reportou zero vulnerabilidades na auditoria de instalação. Typecheck falhou com TS18046 em `src/app.ts`, porque o erro do Fastify era `unknown`.
-- Commit `12bae846ffb94b99d990f301cc69362d3e72168200130f427438e4a52b5bdc95` corrigiu o narrowing de `error.statusCode`.
-- Execução #41: checkout, geração do lockfile, `npm ci` e typecheck passaram. Testes unitários passaram: 12 testes em 2 arquivos. A etapa de contrato falhou porque o script apontava para `test/mcp.contract.test.ts`, arquivo inexistente.
-- Commit `6e9a71065ae0de0c761731fb4f59a59a91a43005ec15b7f2d35e01c5045b1e38` corrigiu o script para apontar para o teste de descoberta de ferramentas existente em `test/mcp.integration.test.ts`.
-- Execução #42 para o commit acima foi iniciada. Na última consulta, o job `verify` ainda estava em execução durante a geração do lockfile; resultados de typecheck/testes/build/audit ainda não estavam disponíveis.
-- A API do GitHub não encontrou `mcp-server/package-lock.json` no branch no momento da consulta. O arquivo foi gerado dentro do workspace da CI, mas ainda não há confirmação de commit no branch.
-- Serviço Render `ia-engenheiro-mcp`: branch `main`, rootDir `mcp-server`, health path `/health`, URL `https://ia-engenheiro-mcp.onrender.com`. Último deploy consultado estava live no commit antigo `1a99eb8f68b742db2a57d7e2e8d58b1f17c5d0b145478030ad493a1f2a2f1b07`, não no commit atual.
-- O serviço Render está com allowlist de IP `0.0.0.0/0`. Isso torna o endpoint publicamente acessível; a autenticação e a política de acesso precisam ser avaliadas antes de qualquer expansão de capacidades.
-- Não foi confirmada conexão MCP remota nem chamada remota das cinco ferramentas.
+- Execução #40: checkout SHA-256, Node.js 26.15.0, geração transitória do lockfile e `npm ci` passaram. Typecheck falhou com TS18046 em `src/app.ts`, por acesso a `statusCode` em erro `unknown`.
+- Commit `12bae846ffb94b99d990f301cc69362d3e72168200130f427438e4a52b5bdc95` corrigiu o narrowing.
+- Execução #41: typecheck passou e 12 testes unitários passaram; o script de contrato apontava para arquivo inexistente.
+- Commit `6e9a71065ae0de0c761731fb4f59a59a91a43005ec15b7f2d35e01c5045b1e38` apontou o script de contrato para o teste real de descoberta MCP.
+- Execução #42 passou todos os jobs: instalação, typecheck, testes, build e auditoria de dependências.
+- A análise do fluxo de gravação identificou que o comando verificava diferenças não staged. Commit `0bc641c27a418c90ba3b0d41750a42e8396d3073044badfa4b9df1718729087f` corrigiu a etapa para executar `git add` antes de `git diff --cached`.
+- Execução #45 passou integralmente: checkout, Node.js, geração do lockfile, `npm ci`, typecheck, testes unitários/contrato/integração, build, `npm audit --audit-level=high` e upload do artefato.
+- O job `commit-lockfile` da execução #45 também passou. O HEAD atual avançou para `eaee9123dec98a00bbfa1ed3da63d0922f416697a779157fdeeeafbc4ac06b19`.
+- `mcp-server/package-lock.json` agora existe no branch. Blob SHA observado: `9bbed7753c6cdcf5681e0f9f9809086be9776a840e7aa7410c97f0356998052d`; lockfileVersion 3; tamanho 96.730 caracteres.
+- Serviço Render `ia-engenheiro-mcp`: branch `main`, rootDir `mcp-server`, health path `/health`, URL `https://ia-engenheiro-mcp.onrender.com`. Último deploy retornado continua no commit antigo `1a99eb8f68b742db2a57d7e2e8d58b1f17c5d0b145478030ad493a1f2a2f1b07`.
+- Não foi possível confirmar deploy da revisão atual, resposta remota de `/health`, handshake MCP remoto nem chamadas remotas das cinco ferramentas.
 
 ## Alterações realizadas
 
-- Separada a configuração de host/porta/allowlist em `src/server-config.ts`.
-- Extraída a fábrica HTTP para `src/app.ts`, permitindo testes via Fastify real.
-- Mantido o ciclo de vida e encerramento gracioso em `src/server.ts`.
-- Incluído `RENDER_GIT_COMMIT` na resposta de health para identificar o commit implantado.
-- Criado `tsconfig.test.json` para incluir testes na verificação TypeScript estrita.
-- Separados scripts de teste unitário, contrato e integração.
-- Criados testes de configuração de rede e integração com cliente MCP oficial por Streamable HTTP.
-- Atualizada a CI para usar checkout compatível com SHA-256, fixado por commit.
-- Geração do lockfile ocorre antes de `npm ci`; job separado com permissão `contents:write` só roda depois de `verify` passar.
-- Corrigido o narrowing de erro Fastify em `src/app.ts`.
-- Corrigido o caminho do script `test:contract` para usar o teste existente.
+- Configuração de host/porta/allowlist separada em `src/server-config.ts`.
+- Fábrica HTTP extraída para `src/app.ts`.
+- Ciclo de vida e encerramento gracioso isolados em `src/server.ts`.
+- `RENDER_GIT_COMMIT` incluído na resposta de health.
+- `tsconfig.test.json` criado para verificar os testes com TypeScript.
+- Scripts unitário, contrato e integração separados.
+- Testes com cliente MCP oficial sobre Streamable HTTP, incluindo descoberta de cinco ferramentas, chamadas e entradas inválidas.
+- Checkout da CI atualizado para ação compatível com SHA-256, fixada por commit.
+- Lockfile gerado, instalado com `npm ci`, transferido como artefato e versionado por job com permissão de escrita isolada.
+- Tratamento de erro Fastify corrigido com narrowing.
+- Script de contrato corrigido para apontar para teste existente.
+- Commit do lockfile confirmado no HEAD atual.
 
-## Comparação com documentação oficial
+## Segurança e conformidade ainda pendentes
 
-- A especificação Streamable HTTP do MCP determina endpoint HTTP único, mensagens JSON-RPC via POST e validação obrigatória de `Origin` para prevenir DNS rebinding. A conformidade real da implementação para `Origin` ainda precisa ser coberta por teste negativo HTTP.
-- A documentação oficial do Node.js classifica Node 26 como Active LTS no momento da consulta.
-- O serviço Render deve ser validado por deploy e health check do commit exato; configuração de serviço, por si só, não prova que o commit foi implantado.
-- `npm ci` é o gate de instalação reprodutível; a geração transitória do lockfile em CI não substitui seu versionamento no repositório.
+- O serviço Render está configurado com allowlist `0.0.0.0/0`, portanto é publicamente acessível.
+- A especificação Streamable HTTP do MCP exige validação do cabeçalho `Origin` para mitigar DNS rebinding. A existência de allowlist de hostname não substitui um teste negativo de Origin.
+- O endpoint remoto precisa ser testado com cliente MCP oficial; testes locais de integração não comprovam a implantação remota.
+- Revisar autenticação e política de acesso antes de adicionar ferramentas com efeitos colaterais.
 
-## Estado de validação no momento desta atualização
+## Estado de validação
 
 | Critério | Estado |
 |---|---|
-| Checkout SHA-256 | Aprovado na execução #40 e #41 |
-| Node.js 26 na CI | Aprovado na execução #40 e #41 |
-| Geração transitória do lockfile | Aprovada na execução #40 e #41 |
-| npm ci | Aprovado na execução #40 e #41 |
-| Typecheck | Aprovado na execução #41 |
-| Testes unitários | 12 aprovados na execução #41 |
-| Contrato / descoberta MCP | Não aprovado ainda; execução #41 apontou arquivo inexistente; correção enviada e execução #42 em andamento |
-| Integração Streamable HTTP completa | Pendente |
-| Build | Pendente |
-| npm audit --audit-level=high | Pendente; zero vulnerabilidades foi reportado pelo npm ci na execução #40, mas isso não substitui o gate dedicado |
-| Lockfile versionado | Pendente |
-| CI verde | Pendente |
-| Deploy Render do commit aprovado | Pendente |
-| Health com SHA esperado | Pendente |
+| Checkout SHA-256 | Aprovado |
+| Node.js 26 na CI | Aprovado |
+| Geração de lockfile | Aprovada |
+| `npm ci` | Aprovado |
+| Lockfile versionado | Aprovado |
+| Typecheck da revisão testada | Aprovado |
+| Testes unitários | Aprovados |
+| Contrato e descoberta local das cinco ferramentas | Aprovados |
+| Integração local Streamable HTTP | Aprovada |
+| Build | Aprovado |
+| `npm audit --audit-level=high` | Aprovado na execução #45 |
+| CI execução #45 | Aprovada, todos os jobs |
+| Deploy Render do HEAD atual | Pendente |
+| Health check remoto com SHA esperado | Pendente |
 | Handshake MCP remoto | Pendente |
-| Descoberta e chamada remota das cinco ferramentas | Pendente |
-| Teste Origin inválido / HTTP 403 | Pendente |
+| Cinco chamadas remotas com structuredContent | Pendente |
+| Testes negativos de Origin | Pendente |
+| Revisão final de autenticação/exposição pública | Pendente |
 
 ## Riscos residuais
 
-1. A execução #42 precisa concluir. Corrigir novas falhas com base nos logs completos.
-2. O lockfile precisa ser efetivamente versionado em `mcp-server/package-lock.json`.
-3. O Render precisa implantar o commit aprovado e o `/health` deve devolver o SHA correspondente via `gitCommit`.
-4. Executar cliente MCP oficial contra o endpoint remoto, descobrindo e chamando individualmente as cinco ferramentas.
-5. Confirmar encerramento gracioso e tratamento de erros HTTP.
-6. Testar explicitamente `Origin` válido e inválido conforme a especificação MCP; Origin inválido deve receber HTTP 403.
-7. Revisar exposição pública e autenticação. Não ampliar as ferramentas para ações com efeitos colaterais antes de existir autorização granular.
-8. Confirmar versão efetiva do Node no Render e na CI.
-9. Executar e registrar `npm audit --audit-level=high` na revisão final.
+1. O Render precisa implantar o HEAD atual e o deploy deve apontar para o commit esperado.
+2. Consultar `/health` e validar `gitCommit`.
+3. Executar handshake Streamable HTTP remoto e listar as cinco ferramentas.
+4. Chamar individualmente as cinco ferramentas e validar `structuredContent`.
+5. Cobrir Origin válido e inválido com respostas esperadas.
+6. Revisar autenticação e allowlist pública antes de ferramentas que alterem sistemas.
+7. Confirmar encerramento gracioso e tratamento de erros HTTP no serviço implantado.
 
 ## Critério de encerramento
 
-A camada MCP só será aprovada quando CI, lockfile, deploy, health com SHA esperado, handshake Streamable HTTP, descoberta das cinco ferramentas, chamadas com saídas estruturadas e testes de segurança do transporte estiverem comprovados. Implementação no repositório não equivale a validação em produção.
+A camada MCP permanece **parcialmente aprovada**: a validação de código, testes, build, auditoria e lockfile passou. A aprovação operacional exige deploy correspondente ao HEAD, health check com SHA esperado, handshake remoto, descoberta e chamadas das cinco ferramentas, além dos testes de segurança do transporte. Não avançar para runtime de agentes antes desses gates.
